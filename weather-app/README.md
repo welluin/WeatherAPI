@@ -1,16 +1,226 @@
-# React + Vite
+# Погода в Барнауле
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Учебное веб-приложение на **React**, которое получает текущие погодные данные для Барнаула через публичный **Open-Meteo API** и отображает их в пользовательском интерфейсе.
 
-Currently, two official plugins are available:
+Проект выполнен в рамках задания по поиску внешнего API и разработке React-приложения, использующего полученные данные.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Возможности
 
-## React Compiler
+- Получение текущей погоды для Барнаула по заданным координатам.
+- Отображение температуры воздуха.
+- Отображение ощущаемой температуры.
+- Отображение скорости ветра.
+- Определение текстового описания и иконки погодных условий по коду погоды.
+- Индикация процесса загрузки.
+- Обработка ошибки получения данных.
+- Повторный запрос погоды по нажатию кнопки «Обновить погоду».
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Запрос выполняется по действию пользователя, а не автоматически при открытии страницы.
 
-## Expanding the ESLint configuration
+## Технологии
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+| Технология | Назначение |
+|---|---|
+| React 19 | Компонентный пользовательский интерфейс и управление состоянием |
+| JavaScript (ES Modules) | Логика приложения и обработка данных |
+| Vite 8 | Локальный сервер разработки и сборка |
+| CSS | Оформление интерфейса |
+| Open-Meteo API | Источник погодных данных |
+
+Для HTTP-запроса используется встроенная функция браузера `fetch()`; дополнительная библиотека для запросов не требуется.
+
+## Используемый API
+
+Приложение обращается к публичному сервису [Open-Meteo](https://open-meteo.com/), эндпоинт Forecast API:
+
+```text
+https://api.open-meteo.com/v1/forecast
+```
+
+Запрос использует следующие параметры:
+
+| Параметр | Значение | Назначение |
+|---|---|---|
+| `latitude` | `53.35` | Широта Барнаула |
+| `longitude` | `83.76` | Долгота Барнаула |
+| `current` | `temperature_2m,apparent_temperature,wind_speed_10m,weather_code` | Список текущих погодных показателей |
+| `timezone` | `auto` | Автоматическое определение часового пояса |
+
+Полный URL запроса:
+
+```text
+https://api.open-meteo.com/v1/forecast?latitude=53.35&longitude=83.76&current=temperature_2m,apparent_temperature,wind_speed_10m,weather_code&timezone=auto
+```
+
+API возвращает JSON. Приложение использует объект `current` и четыре его поля:
+
+| Поле JSON | Что отображает приложение |
+|---|---|
+| `temperature_2m` | Температура воздуха на высоте 2 метров |
+| `apparent_temperature` | Ощущаемая температура |
+| `wind_speed_10m` | Скорость ветра на высоте 10 метров |
+| `weather_code` | Код погодных условий, по которому выбираются описание и иконка |
+
+Описание и иконка определяются функцией `getWeatherInfo()` в `src/App.jsx`.
+
+Документация: [Open-Meteo Forecast API](https://open-meteo.com/en/docs).
+
+## Архитектура приложения
+
+Приложение представляет собой небольшое React SPA. Точка входа `src/main.jsx` создаёт корневой React-элемент и отображает компонент `App`. Основная логика получения и представления погоды сосредоточена в `src/App.jsx`.
+
+### Основные части
+
+- **Точка входа — `src/main.jsx`.** Подключает глобальные стили и монтирует `App` внутри `StrictMode`.
+- **Корневой компонент — `src/App.jsx`.** Управляет состояниями, выполняет запрос к API, обрабатывает JSON и формирует интерфейс.
+- **Стили компонента — `src/App.css`.** Описывают оформление карточки погоды и её элементов.
+- **Глобальные стили — `src/index.css`.** Задают общие стили страницы.
+- **Статические ресурсы — `public/` и `src/assets/`.** Содержат графические файлы проекта.
+
+### Управление состоянием
+
+В компоненте `App` используются три состояния React:
+
+| Состояние | Назначение |
+|---|---|
+| `weather` | Полученные погодные данные; до первого успешного запроса — `null` |
+| `loading` | Показывает, выполняется ли запрос |
+| `error` | Содержит сообщение об ошибке или пустую строку |
+
+### Алгоритм получения погоды
+
+1. Пользователь открывает приложение. До получения данных отображается начальное состояние.
+2. Пользователь нажимает кнопку «Обновить погоду».
+3. Функция `getWeather()` включает индикатор загрузки и очищает предыдущее сообщение об ошибке.
+4. С помощью `fetch()` отправляется GET-запрос к Open-Meteo API.
+5. Если HTTP-ответ успешен, данные преобразуются из JSON, а объект `data.current` сохраняется в состоянии `weather`.
+6. Функция `getWeatherInfo()` сопоставляет `weather_code` с текстовым описанием и иконкой.
+7. Компонент отображает температуру, ощущаемую температуру и скорость ветра.
+8. Если запрос не удался, отображается сообщение об ошибке. В блоке `finally` индикатор загрузки выключается.
+
+## Структура репозитория
+
+Исходный проект находится во вложенной директории `weather-app/`.
+
+```text
+WeatherAPI/
+└── weather-app/
+    ├── public/
+    │   ├── favicon.svg
+    │   └── icons.svg
+    ├── src/
+    │   ├── assets/
+    │   │   ├── hero.png
+    │   │   ├── react.svg
+    │   │   └── vite.svg
+    │   ├── App.css
+    │   ├── App.jsx
+    │   ├── index.css
+    │   └── main.jsx
+    ├── .gitignore
+    ├── eslint.config.js
+    ├── index.html
+    ├── package-lock.json
+    ├── package.json
+    ├── README.md
+    └── vite.config.js
+```
+
+### Назначение ключевых файлов
+
+| Файл или каталог | Назначение |
+|---|---|
+| `src/App.jsx` | Компонент приложения, запрос и обработка погоды |
+| `src/App.css` | Стили компонента |
+| `src/index.css` | Глобальные стили |
+| `src/main.jsx` | Точка входа React |
+| `src/assets/` | Ресурсы, используемые исходным кодом |
+| `public/` | Статические файлы |
+| `index.html` | HTML-шаблон страницы |
+| `package.json` | Зависимости и команды npm |
+| `package-lock.json` | Зафиксированные версии npm-зависимостей |
+| `vite.config.js` | Конфигурация Vite |
+| `eslint.config.js` | Конфигурация ESLint |
+| `.gitignore` | Исключения для Git |
+
+## Установка и запуск
+
+### Требования
+
+- [Node.js](https://nodejs.org/) и npm.
+- Подключение к интернету для обращения к Open-Meteo API.
+
+### 1. Клонирование репозитория
+
+```bash
+git clone https://github.com/welluin/WeatherAPI.git
+```
+
+### 2. Переход в каталог приложения
+
+```bash
+cd WeatherAPI/weather-app
+```
+
+### 3. Установка зависимостей
+
+```bash
+npm install
+```
+
+### 4. Запуск режима разработки
+
+```bash
+npm run dev
+```
+
+Vite выведет адрес локального сервера в терминале. Обычно это:
+
+```text
+http://localhost:5173/
+```
+
+Откройте указанный адрес в браузере.
+
+### Сборка проекта
+
+Для создания production-сборки:
+
+```bash
+npm run build
+```
+
+Результат сборки помещается в каталог `dist/`.
+
+Для локального просмотра собранного приложения:
+
+```bash
+npm run preview
+```
+
+### Проверка кода
+
+Для запуска проверки ESLint:
+
+```bash
+npm run lint
+```
+
+## Ограничения текущей версии
+
+- Используются фиксированные координаты Барнаула; выбор другого города в интерфейсе не реализован.
+- Запрос погоды выполняется вручную по нажатию кнопки.
+- Приложение отображает текущие показатели, запрошенные у API; почасовой и многодневный прогноз не реализованы.
+- Для получения свежих данных необходим доступ к интернету и работоспособность Open-Meteo API.
+
+## Результат работы
+
+Разработано React-приложение, которое выполняет HTTP-запрос к внешнему погодному API, получает ответ в формате JSON, обрабатывает необходимые поля и отображает сведения о текущей погоде в браузере. В проекте реализованы асинхронный запрос, управление состояниями загрузки и ошибки, а также преобразование кода погодных условий в понятное пользователю описание.
+
+## Ссылки
+
+- [Репозиторий WeatherAPI](https://github.com/welluin/WeatherAPI)
+- [Open-Meteo](https://open-meteo.com/)
+- [Документация Open-Meteo Forecast API](https://open-meteo.com/en/docs)
+- [Документация React](https://react.dev/)
+- [Документация Vite](https://vite.dev/)
